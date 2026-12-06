@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -55,7 +54,6 @@ func (r replacer) press(input string) string {
 	b := strings.Builder{}
 	for _, x := range input {
 		if x == r.from {
-			fmt.Println("REPLACING", string(r.from), string(r.to))
 			b.WriteRune(r.to)
 		} else {
 			b.WriteRune(x)
@@ -64,37 +62,15 @@ func (r replacer) press(input string) string {
 	return b.String()
 }
 
-type oct struct {
-	value int
+func (r replacer) String() string {
+	return fmt.Sprintf("{from=%s, to=%s}", string(r.from), string(r.to))
 }
 
-func toOctal(x int) string {
-	t := x / 8
-	r := x % 8
-	parts := make([]int, 1)
-	parts[0] = r
-
-	for {
-		r = t % 8
-		t /= 8
-		if t != 0 {
-			parts = append(parts, r)
-		} else {
-			break
-		}
-	}
-
-	b := strings.Builder{}
-	for _, p := range slices.Backward(parts) {
-		b.WriteString(strconv.Itoa(p))
-	}
-
-	return b.String()
-}
+type oct struct{}
 
 func (oct) press(input string) string {
 	x, _ := strconv.Atoi(input)
-	return toOctal(x)
+	return strconv.FormatInt(int64(x), 8)
 }
 
 type bksp struct{}
@@ -118,21 +94,17 @@ func parseButton(str string) button {
 	spec := strings.ReplaceAll(strings.ReplaceAll(str, "[", ""), "]", "")
 	if spec[0] == '*' {
 		x, _ := strconv.Atoi(spec[1:])
-		fmt.Println("got a mult", x)
 		return multiplier{x}
 	}
 	if spec[0] == '/' {
 		x, _ := strconv.Atoi(spec[1:])
-		fmt.Println("got a div", x)
 		return divider{x}
 	}
 
 	parts := strings.Split(spec, "->")
 	if len(parts) == 2 {
-		fmt.Println("got a replacer", parts, parts[0][0], parts[1][0])
 		return replacer{from: rune(parts[0][0]), to: rune(parts[1][0])}
 	}
-	fmt.Println("got an appender", parts[0])
 
 	return appender{
 		parts[0],
@@ -150,40 +122,19 @@ func parseInput(input []string) []button {
 	return result
 }
 
-func permutations[T any](elements []T, n int) [][]T {
+func permutationsUpTo3[T any](items []T) [][]T {
+	n := len(items)
 	var result [][]T
-	used := make([]bool, len(elements))
-	current := make([]T, 0, n)
 
-	var backtrack func()
-
-	backtrack = func() {
-		if len(current) > 0 {
-			seq := make([]T, len(current))
-			copy(seq, current)
-			result = append(result, seq)
-		}
-
-		if len(current) == n {
-			return
-		}
-
-		for i, v := range elements {
-			if used[i] {
-				continue
+	for i := range n {
+		result = append(result, []T{items[i]})
+		for j := range n {
+			result = append(result, []T{items[i], items[j]})
+			for k := range n {
+				result = append(result, []T{items[i], items[j], items[k]})
 			}
-
-			used[i] = true
-			current = append(current, v)
-
-			backtrack()
-
-			current = current[:len(current)-1]
-			used[i] = false
 		}
 	}
-
-	backtrack()
 	return result
 }
 
@@ -196,16 +147,16 @@ func run(bs []button) string {
 }
 
 func partOne(buttons []button) int {
-	perms := permutations(buttons, 3)
-	fmt.Println(perms)
-	result := 0
-	for _, btns := range permutations(buttons, 3) {
+	nums := make(map[int]struct{})
+	for _, btns := range permutationsUpTo3(buttons) {
 		s := run(btns)
 		x, _ := strconv.Atoi(s)
-		fmt.Println(s, x)
-		result += x
+		nums[x] = struct{}{}
 	}
-
+	result := 0
+	for k := range nums {
+		result += k
+	}
 	return result
 }
 
@@ -219,7 +170,52 @@ func main() {
 		panic(err)
 	}
 	data := parseInput(i)
+	for _, b := range data {
+		fmt.Printf("%T %+v\n", b, b)
+	}
 
 	fmt.Printf("Part I: %d\n", partOne(data))
 	fmt.Printf("Part II: %d\n", partTwo(data))
+
+	tests := []struct {
+		buttons  []button
+		expected int
+	}{
+		{
+			buttons:  []button{},
+			expected: 0,
+		},
+		{
+			buttons:  []button{appender{"9"}, oct{}, bksp{}},
+			expected: 1,
+		},
+		{
+			buttons:  []button{appender{"9"}, divider{2}},
+			expected: 4,
+		},
+		{
+			buttons:  []button{appender{"9"}, oct{}, divider{2}},
+			expected: 5,
+		},
+		{
+			buttons:  []button{appender{"9"}, multiplier{9}},
+			expected: 81,
+		},
+		{
+			buttons:  []button{appender{"9"}, multiplier{9}, replacer{'1', '9'}},
+			expected: 89,
+		},
+
+		{
+			buttons:  []button{appender{"9"}, multiplier{9}, multiplier{9}},
+			expected: 729,
+		},
+	}
+
+	for _, t := range tests {
+		x := run(t.buttons)
+		if strconv.Itoa(t.expected) != x {
+			fmt.Printf("FAIL! got %s, want %d\n", x, t.expected)
+		}
+	}
 }
