@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/leow93/advent-of-code/2024/input"
 )
@@ -56,14 +57,27 @@ func partOne(barcodes []string) int {
 		for i := range 10 {
 			if isValid(l, i) {
 				result += i
+				break
 			}
 		}
 	}
 	return result
 }
 
-func partTwo(data any) int {
-	return 0
+func partTwo(barcodes []string) int {
+	b := strings.Builder{}
+	for _, bc := range barcodes {
+		b.WriteString(bc)
+	}
+	barcode := b.String()
+
+	i := 1
+	for {
+		if isValid(barcode, i) {
+			return i
+		}
+		i++
+	}
 }
 
 func main() {
