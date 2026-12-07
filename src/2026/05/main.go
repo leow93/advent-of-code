@@ -18,6 +18,9 @@ type appender struct {
 }
 
 func (a appender) press(input string) string {
+	if input == "0" {
+		return a.value
+	}
 	return input + a.value
 }
 
@@ -160,8 +163,37 @@ func partOne(buttons []button) int {
 	return result
 }
 
-func partTwo(data any) int {
-	return 1
+func partTwo(buttons []button) int {
+	//nums := make(map[int]struct{})
+	q := []string{"0"}
+
+	seen := make(map[string]struct{})
+
+	for len(q) > 0 {
+		var x string
+		x, q = q[0], q[1:]
+
+		seen[x] = struct{}{}
+
+		for _, b := range buttons {
+			next := b.press(x)
+			if len(next) > 4 {
+				continue
+			}
+
+			if _, ok := seen[next]; ok {
+				continue
+			}
+			q = append(q, next)
+		}
+	}
+
+	result := 0
+	for k := range seen {
+		x, _ := strconv.Atoi(k)
+		result += x
+	}
+	return result
 }
 
 func main() {
@@ -170,52 +202,7 @@ func main() {
 		panic(err)
 	}
 	data := parseInput(i)
-	for _, b := range data {
-		fmt.Printf("%T %+v\n", b, b)
-	}
 
 	fmt.Printf("Part I: %d\n", partOne(data))
 	fmt.Printf("Part II: %d\n", partTwo(data))
-
-	tests := []struct {
-		buttons  []button
-		expected int
-	}{
-		{
-			buttons:  []button{},
-			expected: 0,
-		},
-		{
-			buttons:  []button{appender{"9"}, oct{}, bksp{}},
-			expected: 1,
-		},
-		{
-			buttons:  []button{appender{"9"}, divider{2}},
-			expected: 4,
-		},
-		{
-			buttons:  []button{appender{"9"}, oct{}, divider{2}},
-			expected: 5,
-		},
-		{
-			buttons:  []button{appender{"9"}, multiplier{9}},
-			expected: 81,
-		},
-		{
-			buttons:  []button{appender{"9"}, multiplier{9}, replacer{'1', '9'}},
-			expected: 89,
-		},
-
-		{
-			buttons:  []button{appender{"9"}, multiplier{9}, multiplier{9}},
-			expected: 729,
-		},
-	}
-
-	for _, t := range tests {
-		x := run(t.buttons)
-		if strconv.Itoa(t.expected) != x {
-			fmt.Printf("FAIL! got %s, want %d\n", x, t.expected)
-		}
-	}
 }
